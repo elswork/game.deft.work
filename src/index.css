@@ -1,0 +1,72 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:wght@400;700&family=Cinzel:wght@400;700&display=swap');
+
+:root {
+  /* Neutral / Minimalist Theme (Default) */
+  --bg-color: #0f172a;
+  --panel-bg: rgba(255, 255, 255, 0.05);
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --accent: #3b82f6;
+  --border-color: rgba(255, 255, 255, 0.1);
+  --font-main: 'Inter', sans-serif;
+  --glass-blur: 12px;
+}
+
+[data-theme="tech"] {
+  --bg-color: #050505;
+  --panel-bg: rgba(0, 255, 128, 0.02);
+  --text-main: #00ff80;
+  --text-muted: #006633;
+  --accent: #00ff80;
+  --border-color: rgba(0, 255, 128, 0.3);
+  --font-main: 'Orbitron', sans-serif;
+  --glass-blur: 4px;
+}
+
+[data-theme="magic"] {
+  --bg-color: #1a0f14;
+  --panel-bg: rgba(212, 175, 55, 0.05);
+  --text-main: #f9f1e1;
+  --text-muted: #d4af37;
+  --accent: #d4af37;
+  --border-color: rgba(212, 175, 55, 0.3);
+  --font-main: 'Cinzel', serif;
+  --glass-blur: 8px;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  font-family: var(--font-main);
+  transition: all 0.5s ease;
+  overflow: hidden;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Glassmorphism utility */
+.glass-panel {
+  background: var(--panel-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 20px;
+  transition: all 0.5s ease;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-color);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}

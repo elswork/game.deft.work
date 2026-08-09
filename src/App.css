@@ -17,7 +17,7 @@
   font-size: 1.5rem;
   letter-spacing: 2px;
   text-transform: uppercase;
-  text-shadow: 0 0 10px var(--accent);
+  text-shadow: 0 0 10px var(--accent-glow);
 }
 
 .theme-selector {
@@ -26,21 +26,22 @@
 }
 
 .theme-selector button {
-  background: transparent;
+  background: var(--panel-bg);
   border: 1px solid var(--border-color);
   color: var(--text-muted);
   padding: 8px 16px;
   border-radius: 6px;
   cursor: pointer;
   font-family: inherit;
-  transition: all 0.3s;
+  transition: all 0.3s ease;
+  backdrop-filter: blur(var(--glass-blur));
 }
 
 .theme-selector button:hover, .theme-selector button.active {
-  background: var(--accent);
-  color: var(--bg-color);
-  border-color: var(--accent);
-  box-shadow: 0 0 15px var(--accent);
+  background: var(--accent-color);
+  color: var(--btn-hover-color);
+  border-color: var(--accent-color);
+  box-shadow: var(--glow-shadow);
 }
 
 .main-content {
@@ -62,7 +63,7 @@
   margin-top: 0;
   border-bottom: 1px solid var(--border-color);
   padding-bottom: 10px;
-  color: var(--accent);
+  color: var(--accent-color);
 }
 
 .center-stage {
@@ -130,13 +131,14 @@ textarea {
 
 textarea:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--accent-color);
+  box-shadow: var(--glow-shadow);
 }
 
 .action-btn {
   background: var(--panel-bg);
-  border: 1px solid var(--accent);
-  color: var(--accent);
+  border: 1px solid var(--accent-color);
+  color: var(--accent-color);
   padding: 12px 20px;
   border-radius: 6px;
   cursor: pointer;
@@ -144,12 +146,13 @@ textarea:focus {
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 1px;
-  transition: all 0.3s;
+  transition: all 0.3s ease;
   width: 100%;
 }
 
 .action-btn:hover {
-  background: var(--accent);
-  color: var(--bg-color);
-  box-shadow: 0 0 20px var(--accent);
+  background: var(--accent-color);
+  color: var(--btn-hover-color);
+  box-shadow: var(--glow-shadow);
 }
+

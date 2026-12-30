@@ -7,16 +7,25 @@ import { GMDashboardView } from './components/views/GMDashboardView';
 import { VictoryView } from './components/views/VictoryView';
 import { TouchControls } from './components/canvas/TouchControls';
 import { HazardOverlay } from './components/common/HazardOverlay';
+import { LobbyView } from './components/lobby/LobbyView';
 import './App.css';
 
 function MainShell() {
-  const { state } = useGame();
+  const { state, isInLobby } = useGame();
 
   // Dynamic DOM theme binding
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.theme);
     document.documentElement.setAttribute('data-role', state.role);
   }, [state.theme, state.role]);
+
+  if (isInLobby) {
+    return (
+      <div className="app-container" data-theme={state.theme} data-role={state.role}>
+        <LobbyView />
+      </div>
+    );
+  }
 
   const isGameOver = state.gameStatus !== 'playing';
 

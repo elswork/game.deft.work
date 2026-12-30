@@ -3,8 +3,22 @@ import { useGame } from '../../context/GameContext';
 import { soundEngine } from '../../utils/soundEngine';
 
 export function Header() {
-  const { state, actions } = useGame();
+  const { state, actions, roomMeta, connectionStatus, leaveRoom } = useGame();
   const [dismissedHintKey, setDismissedHintKey] = React.useState(null);
+  const [copiedRoom, setCopiedRoom] = React.useState(false);
+
+  const handleCopyInvite = async () => {
+    if (!roomMeta?.code) return;
+    soundEngine.playClick();
+    const url = `${window.location.origin}/?room=${roomMeta.code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedRoom(true);
+      setTimeout(() => setCopiedRoom(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const handleRoleChange = (newRole) => {
     soundEngine.playClick();
@@ -137,6 +151,30 @@ export function Header() {
 
       {/* Fullscreen & Status Telemetry */}
       <div style={styles.rightGroup}>
+        {roomMeta && (
+          <button
+            onClick={handleCopyInvite}
+            style={{
+              ...styles.roomChip,
+              borderColor: connectionStatus === 'connected' ? '#00ff80' : '#f59e0b'
+            }}
+            title="Copiar enlace de invitación a la sala"
+          >
+            <span>{connectionStatus === 'connected' ? '🟢' : '🟡'}</span>
+            <strong>{copiedRoom ? 'COPIADO!' : `SALA ${roomMeta.code}`}</strong>
+            <span style={{ opacity: 0.75 }}>({roomMeta.playerCount})</span>
+          </button>
+        )}
+
+        <button
+          onClick={() => { soundEngine.playClick(); leaveRoom(); }}
+          style={styles.iconBtn}
+          title="Volver al Lobby"
+          aria-label="Volver al Lobby"
+        >
+          ⌂
+        </button>
+
         <button
           onClick={toggleFullscreen}
           style={styles.iconBtn}
@@ -242,7 +280,21 @@ const styles = {
   rightGroup: {
     display: 'flex',
     alignItems: 'center',
-    gap: '12px'
+    gap: '8px',
+    flexWrap: 'wrap'
+  },
+  roomChip: {
+    background: 'rgba(0, 255, 128, 0.1)',
+    border: '1px solid #00ff80',
+    color: 'var(--text-main)',
+    padding: '5px 10px',
+    borderRadius: '6px',
+    fontSize: '0.75rem',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    letterSpacing: '0.8px'
   },
   iconBtn: {
     background: 'transparent',

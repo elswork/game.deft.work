@@ -1,0 +1,12 @@
+services:
+  game-web:
+    build: .
+    container_name: game-web
+    ports:
+      - "5081:3000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - PORT=3000
+      - DATA_DIR=/app/data
+    restart: unless-stopped

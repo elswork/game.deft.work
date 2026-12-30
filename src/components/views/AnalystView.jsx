@@ -5,6 +5,7 @@ import { soundEngine } from '../../utils/soundEngine.js';
 import { HackTerminal } from '../puzzles/HackTerminal.jsx';
 import { EnergyMatrix } from '../puzzles/EnergyMatrix.jsx';
 import { SafeBox } from '../puzzles/SafeBox.jsx';
+import { describePitch } from '../../../shared/puzzles.js';
 
 export function AnalystView() {
   const { state, actions } = useGame();
@@ -85,7 +86,10 @@ export function AnalystView() {
               </div>
               <p style={styles.noteText}>
                 <em>Hand-drawn circuit diagram:</em><br />
-                Target power flow path: <strong>Node 0 → Node 1 → Node 2 → Node 3</strong> (pairs: 0-1, 1-2, 2-3).
+                Target power flow pairs:{' '}
+                <strong>
+                  {(state.puzzles.energyMatrix.required || []).map(([a, b]) => `${a}-${b}`).join(', ')}
+                </strong>.
               </p>
             </div>
 
@@ -96,7 +100,7 @@ export function AnalystView() {
               </div>
               <p style={styles.noteText}>
                 <em>Acoustic Tuning Note:</em><br />
-                Target Resonance Frequency = <strong>{state.puzzles.safeBox.targetPitch} Hz</strong> (Concert Pitch A4).<br />
+                Target Resonance Frequency = <strong>{state.puzzles.safeBox.targetPitch} Hz</strong> ({describePitch(state.puzzles.safeBox.targetPitch)}).<br />
                 Combination Sequence = <strong>{state.puzzles.safeBox.combination ? state.puzzles.safeBox.combination.join(' - ') : '15 - 42 - 88'}</strong>.
               </p>
             </div>

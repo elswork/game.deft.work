@@ -3,7 +3,7 @@ import { useGame } from '../../context/GameContext';
 import { soundEngine } from '../../utils/soundEngine';
 
 export function VictoryView() {
-  const { state, actions } = useGame();
+  const { state, actions, roomMeta, leaveRoom } = useGame();
 
   useEffect(() => {
     if (state.gameStatus === 'escaped') {
@@ -33,15 +33,19 @@ export function VictoryView() {
 
         <div style={styles.statsGrid}>
           <div style={styles.statBox}>
-            <span>ROLE PERSPECTIVE:</span>
-            <strong>{state.role.toUpperCase()}</strong>
+            <span>{roomMeta ? 'ROOM:' : 'ROLE:'}</span>
+            <strong>{roomMeta ? roomMeta.code : state.role.toUpperCase()}</strong>
           </div>
           <div style={styles.statBox}>
-            <span>THEME SKIN:</span>
+            <span>THEME:</span>
             <strong>{state.theme.toUpperCase()}</strong>
           </div>
           <div style={styles.statBox}>
-            <span>PUZZLES SOLVED:</span>
+            <span>TIME LEFT:</span>
+            <strong>{state.puzzles.safeBox.timerSeconds}s</strong>
+          </div>
+          <div style={styles.statBox}>
+            <span>PUZZLES:</span>
             <strong>
               {[
                 state.puzzles.terminal.solved,
@@ -52,15 +56,26 @@ export function VictoryView() {
           </div>
         </div>
 
-        <button
-          onClick={() => {
-            soundEngine.playClick();
-            actions.resetGame();
-          }}
-          style={{ ...styles.restartBtn, background: isWon ? '#00ff80' : '#ef4444' }}
-        >
-          RESTART SIMULATION
-        </button>
+        <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+          <button
+            onClick={() => {
+              soundEngine.playClick();
+              actions.resetGame();
+            }}
+            style={{ ...styles.restartBtn, background: isWon ? '#00ff80' : '#ef4444' }}
+          >
+            {roomMeta ? 'NUEVOS PUZZLES' : 'RESTART SIMULATION'}
+          </button>
+          <button
+            onClick={() => {
+              soundEngine.playClick();
+              leaveRoom();
+            }}
+            style={styles.lobbyBtn}
+          >
+            VOLVER AL LOBBY
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -110,6 +125,17 @@ const styles = {
     padding: '14px 28px',
     borderRadius: '8px',
     fontSize: '1rem',
+    fontWeight: 'bold',
+    letterSpacing: '1px',
+    cursor: 'pointer'
+  },
+  lobbyBtn: {
+    color: 'var(--text-main)',
+    background: 'rgba(255,255,255,0.08)',
+    border: '1px solid var(--border-color)',
+    padding: '14px 24px',
+    borderRadius: '8px',
+    fontSize: '0.95rem',
     fontWeight: 'bold',
     letterSpacing: '1px',
     cursor: 'pointer'

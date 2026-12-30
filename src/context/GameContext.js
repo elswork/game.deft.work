@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useReducer } from 'react';
+import React, { createContext, useContext, useReducer, useState, useRef, useEffect, useCallback } from 'react';
 import { soundEngine } from '../utils/soundEngine.js';
+import { generateDynamicState } from '../../shared/puzzles.js';
 
 export const initialState = {
   // Role & Aesthetic State
@@ -527,6 +528,12 @@ export function gameReducer(state, action) {
       };
     }
 
+    case 'SYNC_STATE':
+      return {
+        ...action.payload,
+        isFullscreen: state.isFullscreen
+      };
+
     case 'SET_GAME_STATUS':
       return { ...state, gameStatus: action.payload };
 
@@ -544,8 +551,180 @@ export function gameReducer(state, action) {
 
 export const GameContext = createContext(null);
 
+const LOCAL_ONLY_ACTIONS = new Set(['SET_FULLSCREEN', 'TOGGLE_FULLSCREEN', 'SYNC_STATE']);
+
 export function GameProvider({ children }) {
-  const [state, dispatch] = useReducer(gameReducer, initialState);
+  const [state, localDispatch] = useReducer(gameReducer, initialState);
+  const [isInLobby, setIsInLobby] = useState(true);
+  const [roomMeta, setRoomMeta] = useState(null);
+  const [connectionStatus, setConnectionStatus] = useState('offline'); // 'offline' | 'connecting' | 'connected' | 'error'
+  const [roomError, setRoomError] = useState('');
+  const [playerName, setPlayerNameState] = useState(() => {
+    try {
+      return window.localStorage.getItem('game_deft_name') || '';
+    } catch {
+      return '';
+    }
+  });
+  const wsRef = useRef(null);
+
+  const setPlayerName = useCallback((name) => {
+    const clean = String(name || '').slice(0, 24);
+    setPlayerNameState(clean);
+    try {
+      window.localStorage.setItem('game_deft_name', clean);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const disconnectWs = useCallback(() => {
+    if (wsRef.current) {
+      wsRef.current.onclose = null;
+      wsRef.current.close();
+      wsRef.current = null;
+    }
+    setConnectionStatus('offline');
+  }, []);
+
+  const dispatch = useCallback((action) => {
+    if (!action || typeof action.type !== 'string') return;
+    const ws = wsRef.current;
+
+    if (ws && ws.readyState === 1 && !LOCAL_ONLY_ACTIONS.has(action.type)) {
+      if (action.type === 'SET_ROLE') {
+        localDispatch(action);
+        ws.send(JSON.stringify({ type: 'SET_ROLE', role: action.payload }));
+        return;
+      }
+      ws.send(JSON.stringify({ type: 'ACTION', action }));
+      return;
+    }
+
+    localDispatch(action);
+  }, []);
+
+  const joinRoom = useCallback(({ code, role = 'analyst', name }) => {
+    const cleanCode = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (!cleanCode) {
+      setRoomError('Introduce un código de sala válido.');
+      return;
+    }
+
+    disconnectWs();
+    setRoomError('');
+    setConnectionStatus('connecting');
+
+    const safeName = String(name || playerName || 'Operativo').trim().slice(0, 24) || 'Operativo';
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/ws?room=${encodeURIComponent(cleanCode)}&role=${encodeURIComponent(role)}&name=${encodeURIComponent(safeName)}`;
+
+    const ws = new WebSocket(wsUrl);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      setConnectionStatus('connected');
+      setIsInLobby(false);
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('room', cleanCode);
+      nextUrl.searchParams.set('role', role);
+      window.history.replaceState({}, '', nextUrl.toString());
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        if (msg.type === 'STATE' && msg.state) {
+          localDispatch({ type: 'SYNC_STATE', payload: msg.state });
+          setRoomMeta(msg.meta || null);
+        } else if (msg.type === 'ERROR') {
+          setRoomError(msg.error || 'Error de sala');
+          setConnectionStatus('error');
+          setIsInLobby(true);
+        }
+      } catch {
+        // ignore malformed packets
+      }
+    };
+
+    ws.onerror = () => {
+      setRoomError('No se pudo conectar con la sala.');
+      setConnectionStatus('error');
+    };
+
+    ws.onclose = (evt) => {
+      if (wsRef.current === ws) {
+        wsRef.current = null;
+        if (evt.code === 1008) {
+          setConnectionStatus('error');
+          setIsInLobby(true);
+        } else {
+          setConnectionStatus('offline');
+        }
+      }
+    };
+  }, [disconnectWs, playerName]);
+
+  const createRoom = useCallback(async ({ theme = 'tech', difficulty = 'normal', role = 'analyst', name }) => {
+    setRoomError('');
+    const safeName = String(name || playerName || 'Operativo').trim().slice(0, 24) || 'Operativo';
+    try {
+      const res = await fetch('/api/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme, difficulty, name: safeName })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.roomCode) {
+        setRoomError(data.error || 'Error creando sala');
+        return null;
+      }
+      joinRoom({ code: data.roomCode, role, name: safeName });
+      return data.roomCode;
+    } catch {
+      setRoomError('Servidor multijugador no disponible. Prueba el modo Solo.');
+      return null;
+    }
+  }, [joinRoom, playerName]);
+
+  const startSolo = useCallback(({ theme = 'tech', difficulty = 'normal', role = 'analyst' } = {}) => {
+    disconnectWs();
+    setRoomMeta(null);
+    setRoomError('');
+    const fresh = generateDynamicState({
+      baseState: initialState,
+      theme,
+      difficulty,
+      role
+    });
+    localDispatch({ type: 'SYNC_STATE', payload: fresh });
+    setIsInLobby(false);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete('room');
+    nextUrl.searchParams.delete('role');
+    window.history.replaceState({}, '', nextUrl.toString());
+  }, [disconnectWs]);
+
+  const leaveRoom = useCallback(() => {
+    disconnectWs();
+    setRoomMeta(null);
+    setIsInLobby(true);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete('room');
+    nextUrl.searchParams.delete('role');
+    window.history.replaceState({}, '', nextUrl.toString());
+  }, [disconnectWs]);
+
+  // Auto-join if URL has ?room=CODE
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const roomCode = params.get('room');
+    const urlRole = params.get('role') || 'analyst';
+    if (roomCode) {
+      joinRoom({ code: roomCode, role: urlRole });
+    }
+    return () => disconnectWs();
+  }, [joinRoom, disconnectWs]);
 
   const actions = {
     setRole: (role) => dispatch({ type: 'SET_ROLE', payload: role }),
@@ -570,12 +749,42 @@ export function GameProvider({ children }) {
     broadcastNpc: (message, speaker = 'AI Guide') => dispatch({ type: 'BROADCAST_NPC', payload: { message, speaker } }),
     setNpcDialogue: (msg) => dispatch({ type: 'SET_NPC_DIALOGUE', payload: msg }),
     setGameStatus: (status) => dispatch({ type: 'SET_GAME_STATUS', payload: status }),
-    resetGame: () => dispatch({ type: 'RESET_GAME' })
+    resetGame: () => {
+      if (wsRef.current && wsRef.current.readyState === 1) {
+        dispatch({ type: 'RESET_GAME' });
+      } else {
+        const fresh = generateDynamicState({
+          baseState: initialState,
+          theme: state.theme,
+          difficulty: state.difficulty || 'normal',
+          role: state.role
+        });
+        localDispatch({ type: 'SYNC_STATE', payload: fresh });
+      }
+    }
   };
 
   return React.createElement(
     GameContext.Provider,
-    { value: { state, dispatch, actions } },
+    {
+      value: {
+        state,
+        dispatch,
+        actions,
+        isInLobby,
+        setIsInLobby,
+        roomMeta,
+        connectionStatus,
+        roomError,
+        setRoomError,
+        playerName,
+        setPlayerName,
+        createRoom,
+        joinRoom,
+        startSolo,
+        leaveRoom
+      }
+    },
     children
   );
 }
